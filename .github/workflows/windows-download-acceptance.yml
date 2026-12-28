@@ -10,6 +10,7 @@ on:
       - '.github/workflows/windows-installer-smoke.yml'
       - '.github/workflows/release-local-service.yml'
       - 'scripts/check-windows-payload.mjs'
+      - 'scripts/windows-payload-regression-test.mjs'
       - 'scripts/windows-installer-contract-test.mjs'
       - 'Windows/**/*.md'
       - 'AGENT_INSTALL_PROMPT.md'
@@ -32,18 +33,18 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
-      - name: Check installation docs and candidate version
-        id: version
+      - name: Check installation docs and reject invalid payloads
         run: |
           node scripts/windows-installer-contract-test.mjs
           node scripts/check-windows-payload.mjs
-          echo "version=$(node -p "require('./local-service/package.json').version")-rc.1" >> "$GITHUB_OUTPUT"
+          node scripts/windows-payload-regression-test.mjs
       - name: Install NSIS compiler
         run: sudo apt-get update -qq && sudo apt-get install -y nsis
       - name: Build candidate bound to source commit
-        env:
-          CANDIDATE_VERSION: ${{ steps.version.outputs.version }}
-        run: node distribution/scripts/build-windows-candidate.mjs
+        id: version
+        run: |
+          node distribution/scripts/build-windows-candidate.mjs
+          echo "version=$(jq -r .version build/windows-acceptance/artifacts/build-proof.json)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: windows-candidate

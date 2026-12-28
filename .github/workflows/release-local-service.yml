@@ -39,6 +39,7 @@ jobs:
           node --check local-service/public/workbench-local.js
           node scripts/windows-installer-contract-test.mjs
           node scripts/check-windows-payload.mjs
+          node scripts/windows-payload-regression-test.mjs
           node scripts/local-service-contract-test.mjs
           node scripts/local-service-update-test.mjs
 

@@ -12,7 +12,7 @@ execFileSync('git', ['diff', '--cached', '--exit-code']);
 if (execFileSync('git', ['status', '--porcelain', '--untracked-files=normal'], { encoding: 'utf8' }).trim()) throw new Error('Candidate requires a clean working tree including untracked source inputs');
 const sourceCommit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 const sourceVersion = JSON.parse(readFileSync('local-service/package.json')).version;
-const version = process.env.CANDIDATE_VERSION || sourceVersion + "-rc.1";
+const version = process.env.CANDIDATE_VERSION || sourceVersion + '-rc.1.A';
 if (!/^\d+\.\d+\.\d+-rc\.\d+(?:\.[A-Z]+)?$/.test(version) || version.split('-')[0] !== sourceVersion.split('-')[0]) {
   throw new Error('Candidate must retain the current three-part version and have a unique rc identifier');
 }

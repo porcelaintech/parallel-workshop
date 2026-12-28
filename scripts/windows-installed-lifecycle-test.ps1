@@ -319,6 +319,12 @@ try {
     Require (Test-Path -LiteralPath (Join-Path $serviceRoot $relative)) "Missing installed file: $relative"
   }
   if ($ExpectedCommit) { Assert-InstalledPayload }
+  if ($ExpectedCommit -and $InstallDirectory -and $env:BRAINTRUST_CHECK_CHINESE_PATH -eq '1') {
+    # This file is UTF-8 with BOM. Independently check the installer output on disk.
+    $expectedRoot = Join-Path $env:RUNNER_TEMP '测试 用户\Braintrust App'
+    Require ((Get-Item -LiteralPath $installRoot).FullName -ceq $expectedRoot) 'Chinese installation path was not preserved'
+    Write-Check 'literal Chinese path with spaces' $true $expectedRoot
+  }
   $shell = New-Object -ComObject WScript.Shell
   foreach ($path in @($desktopShortcut, $startShortcut)) {
     Require (Test-Path -LiteralPath $path) "Missing shortcut: $path"

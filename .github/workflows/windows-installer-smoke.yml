@@ -47,12 +47,16 @@ jobs:
           if ('${{ matrix.mode }}' -eq 'headless') {
             $env:BRAINTRUST_BROWSER_HEADLESS = '1'
           } else {
-            $params.InstallDirectory = Join-Path $env:RUNNER_TEMP ('测试 用户\Braintrust App')
+            # PS 5.1 can read an inline workflow step as ANSI. Keep the step ASCII.
+            $env:BRAINTRUST_CHECK_CHINESE_PATH = '1'
+            $folder = -join @([char]0x6d4b,[char]0x8bd5,[char]0x20,[char]0x7528,[char]0x6237)
+            $params.InstallDirectory = Join-Path $env:RUNNER_TEMP ($folder + '\Braintrust App')
           }
           & .\scripts\windows-installed-lifecycle-test.ps1 @params
           if ($LASTEXITCODE) { throw 'Windows lifecycle failed' }
           $report = Get-Content evidence\lifecycle.json -Raw -Encoding UTF8 | ConvertFrom-Json
           if (-not $report.passed -or $report.installerSha256 -ne $proof.installer.sha256 -or $report.sourceCommit -ne $env:GITHUB_SHA) { throw 'Invalid lifecycle evidence' }
+          if ($params.InstallDirectory -and $report.installDirectory -cne $params.InstallDirectory) { throw 'Installed Unicode path mismatch' }
           foreach ($case in 'version-mismatch','browser-open-failure') {
             if (-not ($report.checks | Where-Object { $_.name -eq "automatic recovery: $case" -and $_.passed })) { throw "Missing $case check" }
           }
