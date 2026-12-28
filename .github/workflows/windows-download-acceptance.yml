@@ -43,7 +43,12 @@ jobs:
       - name: Build candidate bound to source commit
         id: version
         run: |
-          node distribution/scripts/build-windows-candidate.mjs
+          if [[ "$GITHUB_REF_NAME" == ci/windows-release-* ]]; then
+            export CANDIDATE_VERSION="${GITHUB_REF_NAME#ci/windows-release-}"
+            node distribution/scripts/build-windows-candidate.mjs --stable
+          else
+            node distribution/scripts/build-windows-candidate.mjs
+          fi
           echo "version=$(jq -r .version build/windows-acceptance/artifacts/build-proof.json)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:

@@ -2,11 +2,12 @@ name: 商店构建与发布
 
 # 双商店上架专用构建（与产品 CI ci.yml 并存）：
 # - 手动触发：macOS DMG + Windows 原生 MSIX，产物可下载
-# - 推送 v* tag：双平台构建后自动创建 draft Release
+# - 推送商店版 tag：双平台构建后自动创建 draft Release
 on:
   workflow_dispatch:
   push:
-    tags: ['v*']
+    # Local-service versions have their own installer and release gate.
+    tags: ['v*', '!v0.6.*']
 
 permissions:
   contents: write

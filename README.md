@@ -6,7 +6,7 @@
 - [macOS 安装与打开](macOS/README.md)
 - [复制给 Agent 的安装说明](AGENT_INSTALL_PROMPT.md)
 
-> Windows 用户请注意，原始 v0.6.1 EXE 在部分系统上无法启动。若最新正式版仍是该包，请等待修正版，或使用维护者提供并附有校验值的测试包。不要删除用户数据。
+> [Windows v0.6.2](https://github.com/porcelaintech/parallel-workshop/releases/tag/v0.6.2) 修复了 v0.6.1 在部分系统上双击无响应的问题。请直接覆盖安装，保留原有数据和浏览器配置。
 
 顶部统一输入框一键同步发送（macOS ⌘↩ / Windows Ctrl↩），回答保留各平台的原生界面。
 

@@ -1,4 +1,4 @@
-// Build a Windows test candidate from this exact clean commit; never publish it.
+// Build from a clean checkout. Stable builds require an explicit matching version. No publishing here.
 import { cpSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -12,8 +12,13 @@ execFileSync('git', ['diff', '--cached', '--exit-code']);
 if (execFileSync('git', ['status', '--porcelain', '--untracked-files=normal'], { encoding: 'utf8' }).trim()) throw new Error('Candidate requires a clean working tree including untracked source inputs');
 const sourceCommit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 const sourceVersion = JSON.parse(readFileSync('local-service/package.json')).version;
-const version = process.env.CANDIDATE_VERSION || sourceVersion + '-rc.1.A';
-if (!/^\d+\.\d+\.\d+-rc\.\d+(?:\.[A-Z]+)?$/.test(version) || version.split('-')[0] !== sourceVersion.split('-')[0]) {
+const version = process.env.CANDIDATE_VERSION || sourceVersion + '-rc.1';
+if (process.argv.includes('--stable')) {
+  if (!/^\d+\.\d+\.\d+$/.test(sourceVersion) || version !== sourceVersion ||
+      JSON.parse(readFileSync('local-service/config/default.json')).version !== version) {
+    throw new Error('Stable version must match both the package and service configuration');
+  }
+} else if (!/^\d+\.\d+\.\d+-rc\.\d+(?:\.[A-Z]+)?$/.test(version) || version.split('-')[0] !== sourceVersion.split('-')[0]) {
   throw new Error('Candidate must retain the current three-part version and have a unique rc identifier');
 }
 execFileSync(process.execPath, ['scripts/check-windows-payload.mjs'], { stdio: 'inherit' });
@@ -32,6 +37,9 @@ for (const item of ['package.json', 'config/default.json']) {
   const path = join(service, item);
   const data = JSON.parse(readFileSync(path));
   data.version = version;
+  if (item === 'config/default.json' && process.argv.includes('--stable')) {
+    data.updateManifest = 'https://github.com/porcelaintech/parallel-workshop/releases/latest/download/local-service-update.json';
+  }
   writeFileSync(path, JSON.stringify(data, null, 2) + '\n');
 }
 mkdirSync(join(stage, 'assets'), { recursive: true });

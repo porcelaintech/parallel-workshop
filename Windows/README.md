@@ -7,7 +7,7 @@
 3. 在 PowerShell 中运行 `Get-FileHash -Algorithm SHA256 -LiteralPath '安装包的完整路径'`，将输出与该附件的 SHA-256 核对。一致后双击 EXE 安装。
 4. 从桌面或开始菜单打开 **Braintrust**。更新时先退出智囊，再运行新版安装包，保留原来的数据目录。
 
-> 原始 v0.6.1 EXE 缺少启动脚本的 UTF-8 BOM，部分系统上双击无响应。若正式版仍是该包，请等待修正版，或核对维护者单独提供的测试包版本和 SHA-256 后安装。无需清空浏览器配置。
+> 原始 v0.6.1 EXE 缺少启动脚本的 UTF-8 BOM，部分系统上双击无响应。请用 [v0.6.2](https://github.com/porcelaintech/parallel-workshop/releases/tag/v0.6.2) 或更新版本覆盖安装。无需清空浏览器配置。
 
 需要 Agent 帮忙时，请复制 [Windows 安装说明](../AGENT_INSTALL_PROMPT.md#windows--复制以下整段)。
 
