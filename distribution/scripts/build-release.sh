@@ -5,7 +5,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-VERSION="${1:-${VERSION:-0.6.0}}"
+SOURCE_COMMIT="$(git rev-parse HEAD)"
+[ -z "$(git status --porcelain)" ] || { echo "Release requires a clean checkout"; exit 1; }
+node scripts/windows-installer-contract-test.mjs
+node scripts/check-windows-payload.mjs
+VERSION="${1:-${VERSION:-$(node -p "require('./local-service/package.json').version")}}"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "❌ 无效版本号: $VERSION"; exit 1; }
 SOURCE_VERSION="$(node -p "require('./local-service/package.json').version")"
 [ "$SOURCE_VERSION" = "$VERSION" ] || { echo "❌ local-service/package.json 版本是 $SOURCE_VERSION，不是 $VERSION"; exit 1; }
@@ -41,10 +45,26 @@ echo "==> 3/5 组装 Windows 发行包（install.bat + launcher.ps1 + 图标）"
 WIN_DIR="$OUT/stage/windows/Braintrust-local-service-windows-$VERSION"
 unzip -q "$RAW/Braintrust-local-service-windows-$VERSION.zip" -d "$WIN_DIR"
 cp distribution/windows/install.bat distribution/windows/install.ps1 distribution/windows/launcher.ps1 distribution/windows/README.txt "$WIN_DIR/"
+python3 - "$WIN_DIR/local-service/build-proof.json" "$VERSION" "$SOURCE_COMMIT" <<'PYPROOF'
+import json, sys
+path, version, commit = sys.argv[1:]
+with open(path, 'w') as file:
+    json.dump(dict(version=version, sourceCommit=commit), file)
+PYPROOF
 mkdir -p "$WIN_DIR/assets"
 cp distribution/assets/AppIcon.ico "$WIN_DIR/assets/AppIcon.ico"
 (cd "$OUT/stage/windows" && zip -qr "$OUT/artifacts/Braintrust-local-service-windows-$VERSION.zip" "Braintrust-local-service-windows-$VERSION")
 bash distribution/windows/build-installer.sh "$WIN_DIR" "$OUT/artifacts/Braintrust-Setup-$VERSION.exe" "$VERSION"
+
+python3 - "$WIN_DIR/local-service/build-proof.json" "$OUT/artifacts" <<'PYPROOF'
+import hashlib, json, pathlib, sys
+proof = json.loads(pathlib.Path(sys.argv[1]).read_text())
+out = pathlib.Path(sys.argv[2])
+exe = out / f"Braintrust-Setup-{proof['version']}.exe"
+proof['installer'] = dict(name=exe.name, bytes=exe.stat().st_size, sha256=hashlib.sha256(exe.read_bytes()).hexdigest())
+(out / 'build-proof.json').write_text(json.dumps(proof, indent=2) + '\n')
+PYPROOF
+[ "$(git rev-parse HEAD)" = "$SOURCE_COMMIT" ] && [ -z "$(git status --porcelain)" ] || { echo "Release checkout changed"; exit 1; }
 
 echo "==> 4/5 生成 SHA256SUMS（标准格式）"
 (cd "$OUT/artifacts" && shasum -a 256 *.zip *.dmg *.exe > SHA256SUMS)
@@ -92,5 +112,5 @@ ls -lh "$OUT/artifacts"
 echo ""
 echo "下一步："
 echo "  1. 审阅 DMG/zip 与 RELEASE_NOTES.md"
-echo "  2. 创建 Draft Release 并上传 $OUT/artifacts/*"
+echo "  2. 通过 Release local service 工作流验证同一 EXE 的 Windows 启动与恢复后创建草稿"
 echo "  3. 把 local-service-update.json 部署到 https://braintrust.chat/updates/local-service-update.json"

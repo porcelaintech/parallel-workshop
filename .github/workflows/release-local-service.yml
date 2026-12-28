@@ -6,14 +6,13 @@ on:
       version:
         description: '版本号（X.Y.Z）'
         required: true
-        default: '0.6.0'
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  build-and-draft:
-    runs-on: macos-14
+  build:
+    runs-on: macos-latest
     timeout-minutes: 30
     steps:
       - name: Checkout
@@ -37,9 +36,14 @@ jobs:
           bash -n distribution/scripts/build-release.sh
           node --check local-service/server.mjs
           node --check local-service/lib/browser.mjs
-          node --check local-service/public/app.js
+          node --check local-service/public/workbench-local.js
+          node scripts/windows-installer-contract-test.mjs
+          node scripts/check-windows-payload.mjs
           node scripts/local-service-contract-test.mjs
           node scripts/local-service-update-test.mjs
+
+      - name: Install NSIS
+        run: command -v makensis || brew install nsis
 
       - name: Build release artifacts
         env:
@@ -56,14 +60,38 @@ jobs:
           path: build/local-service-release/${{ inputs.version }}/artifacts/
           if-no-files-found: error
 
+  verify-windows:
+    needs: build
+    uses: ./.github/workflows/windows-installer-smoke.yml
+    with:
+      artifact: local-service-${{ inputs.version }}
+      version: ${{ inputs.version }}
+
+  draft:
+    needs: [build, verify-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: local-service-${{ inputs.version }}
+          path: verified
+      - name: Verify release checksums without rebuilding
+        working-directory: verified
+        run: |
+          sha256sum -c SHA256SUMS
+          test "$(jq -r .sourceCommit build-proof.json)" = "$GITHUB_SHA"
+          test "$(sha256sum "Braintrust-Setup-${{ inputs.version }}.exe" | cut -d' ' -f1)" = "$(jq -r .installer.sha256 build-proof.json)"
       - name: Create draft GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          target_commitish: ${{ github.sha }}
           tag_name: v${{ inputs.version }}
           name: 智囊 v${{ inputs.version }}
           draft: true
           prerelease: false
-          body_path: build/local-service-release/${{ inputs.version }}/artifacts/RELEASE_NOTES.md
-          files: build/local-service-release/${{ inputs.version }}/artifacts/*
+          body_path: verified/RELEASE_NOTES.md
+          files: verified/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

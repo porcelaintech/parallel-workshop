@@ -3,10 +3,17 @@ name: Windows download acceptance
 on:
   workflow_dispatch:
   push:
-    branches: [release/local-service]
+    branches: [release/local-service, 'ci/windows-*']
     paths:
       - '.github/workflows/windows-download-acceptance.yml'
       - 'scripts/windows-installed-*'
+      - '.github/workflows/windows-installer-smoke.yml'
+      - '.github/workflows/release-local-service.yml'
+      - 'scripts/check-windows-payload.mjs'
+      - 'scripts/windows-installer-contract-test.mjs'
+      - 'Windows/**/*.md'
+      - 'AGENT_INSTALL_PROMPT.md'
+      - 'README.md'
       - 'distribution/windows/**'
       - 'distribution/scripts/build-windows-candidate.mjs'
       - 'local-service/**'
@@ -14,11 +21,10 @@ on:
 permissions:
   contents: read
 
-env:
-  CANDIDATE_VERSION: '0.6.0-rc.2.C'
-
 jobs:
   build:
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -26,9 +32,17 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
+      - name: Check installation docs and candidate version
+        id: version
+        run: |
+          node scripts/windows-installer-contract-test.mjs
+          node scripts/check-windows-payload.mjs
+          echo "version=$(node -p "require('./local-service/package.json').version")-rc.1" >> "$GITHUB_OUTPUT"
       - name: Install NSIS compiler
         run: sudo apt-get update -qq && sudo apt-get install -y nsis
       - name: Build candidate bound to source commit
+        env:
+          CANDIDATE_VERSION: ${{ steps.version.outputs.version }}
         run: node distribution/scripts/build-windows-candidate.mjs
       - uses: actions/upload-artifact@v4
         with:
@@ -36,6 +50,8 @@ jobs:
           path: build/windows-acceptance/artifacts/
 
   public-baseline:
+    # The public site is a separate channel. Never use it to qualify a newly built EXE.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: windows-2025
     timeout-minutes: 20
     env:
@@ -57,29 +73,26 @@ jobs:
           if (-not $edge) { throw 'Microsoft Edge not found for public browser download' }
           node scripts/windows-installed-ui-test.mjs --download --browser $edge --url https://braintrust.chat/ --output "$env:RUNNER_TEMP\public-setup.exe" --evidence evidence
           if ($LASTEXITCODE -ne 0) { throw 'Public browser download failed; evidence retained' }
-      - name: Download identical GitHub backup and verify historical hash
+      - name: Match website installer against the latest stable GitHub EXE
+        id: published
         shell: powershell
         run: |
-          $url = 'https://github.com/porcelaintech/parallel-workshop/releases/download/v0.6.0-rc.1/Braintrust-Setup-0.6.0.exe'
-          $file = Join-Path $env:RUNNER_TEMP 'baseline-setup.exe'
-          Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $file -TimeoutSec 120
-          $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash.ToLower()
-          if ($hash -ne '5b25f75d70ce9c20c5aa11513048e47af475258b488f8cab5be6463229a5ac65') { throw 'Historical backup hash mismatch' }
-          @{ url=$url; sha256=$hash; bytes=(Get-Item $file).Length } | ConvertTo-Json | Set-Content evidence\baseline-download.json -Encoding UTF8
-          $public = Join-Path $env:RUNNER_TEMP 'public-setup.exe'
-          if (Test-Path -LiteralPath $public) {
-            $publicHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $public).Hash.ToLower()
-            if ($publicHash -ne $hash) { throw 'Website installer differs from historical expected bytes; do not substitute another file' }
-            @{ sha256=$publicHash; bytes=(Get-Item $public).Length; source='actual website browser download' } | ConvertTo-Json | Set-Content evidence\public-file.json -Encoding UTF8
-          }
+          $release = Invoke-RestMethod "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/latest" -TimeoutSec 30
+          if ($release.tag_name -notmatch '^v(\d+\.\d+\.\d+)$') { throw 'Expected a stable tag' }
+          $version = $Matches[1]
+          $assets = @($release.assets | Where-Object { $_.name -ceq "Braintrust-Setup-$version.exe" })
+          $file = Join-Path $env:RUNNER_TEMP 'public-setup.exe'
+          $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLower()
+          if ($assets.Count -ne 1 -or $assets[0].digest -ne "sha256:$hash") { throw 'Site EXE differs from latest stable release' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          @{ version=$version; sha256=$hash } | ConvertTo-Json | Set-Content evidence\public-file.json -Encoding UTF8
       - name: Published installer lifecycle and UI baseline
         id: baseline
         continue-on-error: true
         shell: powershell
         run: |
           $file = Join-Path $env:RUNNER_TEMP 'public-setup.exe'
-          if (-not (Test-Path -LiteralPath $file)) { $file = Join-Path $env:RUNNER_TEMP 'baseline-setup.exe' }
-          & scripts\windows-installed-lifecycle-test.ps1 -Installer $file -Evidence evidence\baseline -ExpectedVersion '0.6.0' -PublicBaseline -UiTest "$env:GITHUB_WORKSPACE\scripts\windows-installed-ui-test.mjs"
+          & scripts\windows-installed-lifecycle-test.ps1 -Installer $file -Evidence evidence\baseline -ExpectedVersion '${{ steps.published.outputs.version }}' -PublicBaseline -UiTest "$env:GITHUB_WORKSPACE\scripts\windows-installed-ui-test.mjs"
       - name: Enforce public acceptance result
         if: always()
         shell: powershell
@@ -94,61 +107,17 @@ jobs:
 
   candidate:
     needs: build
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-2022
-            mode: headless
-          - os: windows-2025
-            mode: headed-unicode
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    env:
-      CI: 'true'
-      BRAINTRUST_NO_DIALOG: '1'
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v4
-        with:
-          name: windows-candidate
-          path: candidate/
-      - name: Verify installer identity and PowerShell parsing
-        shell: powershell
-        run: |
-          $proof = Get-Content candidate\build-proof.json -Raw | ConvertFrom-Json
-          if ($proof.sourceCommit -ne $env:GITHUB_SHA) { throw 'Candidate source commit mismatch' }
-          $file = Join-Path (Resolve-Path candidate) $proof.installer.name
-          if ((Get-FileHash $file -Algorithm SHA256).Hash.ToLower() -ne $proof.installer.sha256) { throw 'Candidate checksum mismatch' }
-          foreach ($path in @('scripts\windows-installed-lifecycle-test.ps1', 'distribution\windows\stop.ps1')) {
-            $tokens=$null; $errors=$null
-            [Management.Automation.Language.Parser]::ParseFile((Resolve-Path $path), [ref]$tokens, [ref]$errors) | Out-Null
-            if ($errors.Count) { throw ($errors | Out-String) }
-          }
-      - name: Installed desktop launch, UI, restart, live upgrade and uninstall
-        shell: powershell
-        run: |
-          if ('${{ matrix.mode }}' -eq 'headless') { $env:BRAINTRUST_BROWSER_HEADLESS='1' }
-          else { Remove-Item Env:BRAINTRUST_BROWSER_HEADLESS -ErrorAction SilentlyContinue }
-          Remove-Item Env:BRAINTRUST_BROWSER_PATH -ErrorAction SilentlyContinue
-          $params = @{ Installer=(Resolve-Path "candidate\Braintrust-Setup-$env:CANDIDATE_VERSION.exe").Path; Evidence='evidence'; ExpectedVersion=$env:CANDIDATE_VERSION; UiTest="$env:GITHUB_WORKSPACE\scripts\windows-installed-ui-test.mjs" }
-          if ('${{ matrix.mode }}' -eq 'headed-unicode') {
-            $unicodeFolder = -join @([char]0x6d4b,[char]0x8bd5,[char]0x20,[char]0x7528,[char]0x6237)
-            $params.InstallDirectory = Join-Path $env:RUNNER_TEMP ($unicodeFolder + '\Braintrust App')
-            $params.LiveProbe=$true
-          }
-          & scripts\windows-installed-lifecycle-test.ps1 @params
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: candidate-evidence-${{ matrix.os }}-${{ matrix.mode }}
-          path: evidence/
+    uses: ./.github/workflows/windows-installer-smoke.yml
+    with:
+      artifact: windows-candidate
+      version: ${{ needs.build.outputs.version }}
 
   installer-wizard:
     needs: build
     runs-on: windows-2025
     timeout-minutes: 15
     env:
+      CANDIDATE_VERSION: ${{ needs.build.outputs.version }}
       CI: 'true'
       BRAINTRUST_NO_DIALOG: '1'
     steps:

@@ -28,6 +28,8 @@ PAYLOAD="$STAGE/local-service"
 [ -f "$PAYLOAD/server.mjs" ] || { echo "missing server.mjs" >&2; exit 1; }
 [ -f "$STAGE/assets/AppIcon.ico" ] || { echo "missing AppIcon.ico" >&2; exit 1; }
 
+node "$ROOT/scripts/check-windows-payload.mjs" "$STAGE" "$VERSION"
+
 rm -rf "$BUILD"
 mkdir -p "$BUILD/payload/assets" "$BUILD/assets" "$BUILD/payload/service"
 cp -R "$PAYLOAD/." "$BUILD/payload/service/"

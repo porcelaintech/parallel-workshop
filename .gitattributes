@@ -1,0 +1,3 @@
+# Shipped PowerShell and WSH files are compared byte for byte across runners.
+distribution/windows/*.ps1 -text
+distribution/windows/launcher.vbs -text

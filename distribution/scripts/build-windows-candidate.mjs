@@ -4,17 +4,19 @@ import { resolve, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 
-const root = resolve(new URL('../..', import.meta.url).pathname);
+import { fileURLToPath } from 'node:url';
+const root = fileURLToPath(new URL('../..', import.meta.url));
 process.chdir(root);
 execFileSync('git', ['diff', '--exit-code']);
 execFileSync('git', ['diff', '--cached', '--exit-code']);
 if (execFileSync('git', ['status', '--porcelain', '--untracked-files=normal'], { encoding: 'utf8' }).trim()) throw new Error('Candidate requires a clean working tree including untracked source inputs');
 const sourceCommit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
-const version = process.env.CANDIDATE_VERSION || '0.6.0-rc.2.C';
 const sourceVersion = JSON.parse(readFileSync('local-service/package.json')).version;
+const version = process.env.CANDIDATE_VERSION || sourceVersion + "-rc.1";
 if (!/^\d+\.\d+\.\d+-rc\.\d+(?:\.[A-Z]+)?$/.test(version) || version.split('-')[0] !== sourceVersion.split('-')[0]) {
   throw new Error('Candidate must retain the current three-part version and have a unique rc identifier');
 }
+execFileSync(process.execPath, ['scripts/check-windows-payload.mjs'], { stdio: 'inherit' });
 const out = resolve('build/windows-acceptance');
 rmSync(out, { recursive: true, force: true });
 const stage = join(out, 'stage');

@@ -3,6 +3,7 @@ param(
   [Parameter(Mandatory = $true)][string]$Installer,
   [Parameter(Mandatory = $true)][string]$Evidence,
   [string]$ExpectedVersion = '',
+  [string]$ExpectedCommit = '',
   [string]$InstallDirectory = '',
   [string]$UiTest = (Join-Path $PSScriptRoot 'windows-installed-ui-test.mjs'),
   [switch]$LiveProbe,
@@ -164,6 +165,59 @@ function Invoke-BoundedProcess([string]$FilePath, [string]$Arguments, [int]$Seco
   Require ($process.ExitCode -eq 0) "Process exited $($process.ExitCode): $([IO.Path]::GetFileName($FilePath))"
 }
 
+function Assert-InstalledPayload {
+  Require ($PSVersionTable.PSVersion.Major -eq 5 -and $PSVersionTable.PSVersion.Minor -eq 1) 'Use Windows PowerShell 5.1 for installed script validation'
+  $proof = Get-Content -LiteralPath (Join-Path $serviceRoot 'build-proof.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+  Require ($proof.sourceCommit -ceq $ExpectedCommit -and $proof.version -ceq $ExpectedVersion) 'Installed build identity mismatch'
+  foreach ($name in @('launcher.ps1', 'stop.ps1', 'launcher.vbs')) {
+    $path = Join-Path $serviceRoot $name
+    $source = Join-Path $PSScriptRoot "..\distribution\windows\$name"
+    Require ((Get-FileHash -LiteralPath $path).Hash -eq (Get-FileHash -LiteralPath $source).Hash) "Installed $name differs from source"
+    if ($name -like '*.ps1') {
+      $bytes = [IO.File]::ReadAllBytes($path)
+      Require ([BitConverter]::ToString($bytes,0,3) -eq 'EF-BB-BF') "$name lacks UTF-8 BOM"
+      $tokens = $null; $errors = $null
+      [Management.Automation.Language.Parser]::ParseFile($path,[ref]$tokens,[ref]$errors) | Out-Null
+      Require ($errors.Count -eq 0) "Installed $name parse failed: $($errors | Out-String)"
+    }
+  }
+  $report.sourceCommit = $proof.sourceCommit
+  $report.version = $proof.version
+  $report.launcherSHA256 = (Get-FileHash -LiteralPath (Join-Path $serviceRoot 'launcher.ps1')).Hash
+  Write-Check 'installed scripts match source, UTF-8 BOM and PS 5.1 parse' $true $proof.sourceCommit
+}
+
+function Test-DesktopRecovery([string]$Scenario) {
+  if ($Scenario -eq 'version-mismatch') {
+    # Leave a healthy process running but simulate an old version in the launcher's discovery file.
+    $previous = $script:currentInfo
+    $previous.version = '0.0.0'
+    $previous | ConvertTo-Json | Set-Content -LiteralPath $infoPath -Encoding UTF8
+    $reason = '服务版本 0.0.0'
+  } else {
+    Quit-Product
+    # Run the actual service with a deliberately unusable browser. Node rejects Chromium switches.
+    $argsLine = '"{0}" --data-dir "{1}" --port 47821 --no-browser --browser "{2}"' -f $serverPath, $dataRoot, $nodePath
+    $broken = Start-Process -FilePath $nodePath -ArgumentList $argsLine -PassThru
+    $previous = Wait-Until {
+      try {
+        $info = Get-Content -LiteralPath $infoPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($info.pid -eq $broken.Id -and $info.version -eq $ExpectedVersion) { return $info }
+      } catch {}
+    } 'unusable browser service' 15
+    $reason = '工作台窗口打开失败'
+  }
+  $oldPid = [int]$previous.pid
+  $health = Start-DesktopProduct
+  Require ($oldPid -ne [int]$script:currentInfo.pid -and -not (Get-Process -Id $oldPid -ErrorAction SilentlyContinue)) "$Scenario retained old service"
+  Require ($health.version -ceq $ExpectedVersion -and @(Get-OwnedServers).Count -eq 1) "$Scenario incorrect service version or count"
+  $logFile = Join-Path $env:LOCALAPPDATA 'Braintrust\logs\service.log'
+  Require (Select-String -Path $logFile -SimpleMatch $reason -Encoding UTF8 -Quiet) "$Scenario restart reason missing"
+  Wait-Until { (Get-WorkbenchTargetCount $health) -eq 1 } "$Scenario single workbench" 30 | Out-Null
+  Test-InstalledUi $Scenario -Persistence
+  Write-Check "automatic recovery: $Scenario" $true "PID $oldPid -> $($script:currentInfo.pid)"
+}
+
 function Install-Product {
   # NSIS /D must be the final argument and is parsed as the remaining path, including spaces.
   $arguments = '/S'
@@ -264,6 +318,7 @@ try {
   foreach ($relative in @('server.mjs', 'package.json', 'launcher.ps1', 'launcher.vbs', 'stop.ps1', 'runtime\node-win-x64\node.exe', 'assets\AppIcon.ico', 'public\workbench-local.js')) {
     Require (Test-Path -LiteralPath (Join-Path $serviceRoot $relative)) "Missing installed file: $relative"
   }
+  if ($ExpectedCommit) { Assert-InstalledPayload }
   $shell = New-Object -ComObject WScript.Shell
   foreach ($path in @($desktopShortcut, $startShortcut)) {
     Require (Test-Path -LiteralPath $path) "Missing shortcut: $path"
@@ -316,6 +371,11 @@ try {
   Write-Check 'quit restart and stored preferences' $true
   [IO.File]::WriteAllText($sentinel, $sentinelText)
   Require (Test-Path -LiteralPath (Join-Path $dataRoot 'browser-profile')) 'Persistent browser profile missing'
+
+  if ($ExpectedCommit) {
+    Test-DesktopRecovery 'version-mismatch'
+    Test-DesktopRecovery 'browser-open-failure'
+  }
 
   $beforeUpgradePid = [int]$script:currentInfo.pid
   try {
