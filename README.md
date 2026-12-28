@@ -2,51 +2,32 @@
 
 一次提问，多位 AI 并排回答。智囊（原「平行工作台」）把 ChatGPT、DeepSeek、豆包、Kimi、通义千问和文心一言放进同一个工作区。
 
-> **2026-10-26 本地服务分支进度**：官网下载形态已是 Windows EXE / macOS DMG，当前修复候选为 `0.6.0-rc.2.C`。Windows 直接分发，不以商店上架或开发者注册为前提；候选的受控安装与本地功能已在 Windows 虚拟机验证，下载后的系统确认和真实 AI 问答仍未验收。详见[当前分发说明](distribution/README.md)和[本轮验证记录](docs/windows-validation-2026-10-26.md)。以下 v0.4.1 原生/扩展稳定通道说明继续保留，不代表本地服务候选已经正式发布。
+- [Windows 安装与打开](Windows/README.md) · 在 [GitHub Releases](https://github.com/porcelaintech/parallel-workshop/releases/latest) 选择与正式版标签对应的 `Braintrust-Setup-<版本>.exe`，安装后从桌面 **Braintrust** 打开。
+- [macOS 安装与打开](macOS/README.md)
+- [复制给 Agent 的安装说明](AGENT_INSTALL_PROMPT.md)
 
-- [Windows 安装与打开](Windows/README.md)：一条 PowerShell 命令，之后从桌面「智囊」启动。
-- [macOS 安装与打开](macOS/README.md)：一条终端命令安装原生应用。
-- [复制给 Agent 的极简安装 Prompt](AGENT_INSTALL_PROMPT.md)：按平台直接执行官方命令。
-
-## v0.4.1 更新
-
-v0.4.1 是当前稳定版。一键安装入口始终获取最新稳定 Release。
-
-- **更新按钮修复**：修复仓库更名（`HanchengQiao/parallel-workshop` → `porcelaintech/parallel-workshop`）导致的更新断链。macOS 更新检查现按「官方 API → 发布索引 → CDN 镜像 → 历史仓库名索引」多级回退，任何点击都有明确反馈，失败时提供「前往下载页」直达入口。**v0.4.0 及更早版本无法自助更新，请用上方安装命令重装一次 v0.4.1，之后更新按钮恢复可用。**
-- **Windows 免开发者模式、免反复授权**：彻底移除 `debugger` 权限（附件投递改用帧内主世界合成拖放，不再弹「已开始调试此浏览器」），并弃用「开发者模式 + 加载解压缩扩展」。安装后通过桌面/开始菜单「智囊」图标启动，Edge 用独立配置档 + 命令行加载扩展：不再有启动骚扰条，也不需要任何反复授权。
-- **Windows 每次启动自动更新**：启动器先校验官方发布索引（SHA-256 强校验）再打开工作台，更新全程无感。
-- **入口更显眼**：安装后自动创建桌面与开始菜单「智囊」入口；首次打开展示引导页（工具栏固定教程 + 登录说明 + 旧版清理提示），只出现一次。
-- **企业模式（可选）**：已加入 AD 域的设备可用 `-Enterprise` 安装，一次性管理员授权后由 Edge 策略自动安装并持续自动更新官方签名 CRX。
-- **权限最小化**：manifest 权限从 6 项减到 4 项（去掉 `debugger`、`activeTab`），商店包同步精简。
-
----
+> Windows 用户请注意，原始 v0.6.1 EXE 在部分系统上无法启动。若最新正式版仍是该包，请等待修正版，或使用维护者提供并附有校验值的测试包。不要删除用户数据。
 
 顶部统一输入框一键同步发送（macOS ⌘↩ / Windows Ctrl↩），回答保留各平台的原生界面。
 
 ## 核心设计
 
 - **不调 API、无付费依赖**：嵌入各平台官方网页客户端
-- **登录态持久（应用内）**：macOS 版使用应用自带的 WebKit 持久存储（`~/Library/WebKit/ParallelWorkbench`），登录请在工作台窗格内完成（登录围栏保证不出框），每个平台登录一次后持久；Windows/Edge 版使用智囊自己的 Edge 配置档（`%LOCALAPPDATA%\ParallelWorkbench\EdgeProfile`），登录状态与更新互不影响，首次使用请在智囊窗口内登录一次
-- **登录态备份/恢复**：`--backup-auth` / `--restore-auth`，防应用存储损坏/系统重装导致全部登录失效（已实战验证）
+- **登录态持久（应用内）**：macOS 版使用应用自带的 WebKit 持久存储（`~/Library/WebKit/ParallelWorkbench`），登录请在工作台窗格内完成（登录围栏保证不出框），每个平台登录一次后持久；Windows 本地服务使用独立的浏览器配置，首次使用时请在智囊中登录。
+- **macOS 原生版登录态备份/恢复**：`--backup-auth` / `--restore-auth`，防应用存储损坏/系统重装导致全部登录失效（已实战验证）
 - **使用习惯持久化**：双端记住平台勾选、分页位置和逐平台缩放；DeepSeek 额外按稳定 `model_type` 记住上次模型，并在新会话重置后恢复
-- **脱离谷歌生态**：macOS 原生 SwiftUI 应用；Windows 侧后续走 Edge 扩展（微软生态），共享本仓库 adapter/injection 核心
 - **不提供代理服务**：国际平台走用户系统里已有的代理环境
 - **风险管控**：不自动化任何登录/验证流程（人工在 pane 内完成）；注入只做「定位输入框→设值→发送」，不轮询、不自动重试
 
 ## 安装
 
-用户可从 GitHub 最新稳定 Release 安装：
+**Windows** 请按 [Windows 安装指南](Windows/README.md) 下载并校验 EXE。本地服务使用系统 Edge 或 Chrome，无需加载扩展。也可交给 [Agent](AGENT_INSTALL_PROMPT.md) 安装。
 
-让 Agent 帮忙安装时，直接复制[对应平台的 Prompt](AGENT_INSTALL_PROMPT.md)；安装器已负责版本查询、下载与校验。
+**macOS** 请参阅 [macOS 安装说明](macOS/README.md)。
 
 ```sh
 # macOS：从最新稳定 Release 下载、强制校验 SHA-256 后原子安装
 curl -fsSL https://raw.githubusercontent.com/porcelaintech/parallel-workshop/main/install.sh | bash
-```
-
-```powershell
-# Windows：在 PowerShell 中直接执行，自动获取最新稳定版
-$pwbInstaller = Join-Path $env:TEMP ('ParallelWorkbench-install-' + [Guid]::NewGuid().ToString('N') + '.ps1'); try { & curl.exe --fail --location --silent --show-error --retry 3 --retry-max-time 90 --connect-timeout 10 --max-time 60 'https://github.com/porcelaintech/parallel-workshop/releases/latest/download/install-windows.ps1' --output $pwbInstaller; if ($LASTEXITCODE -ne 0) { throw "安装器下载失败（curl 退出码 $LASTEXITCODE）" }; & powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File $pwbInstaller; if ($LASTEXITCODE -ne 0) { throw "智囊安装失败（退出码 $LASTEXITCODE）" } } finally { Remove-Item -LiteralPath $pwbInstaller -Force -ErrorAction SilentlyContinue }
 ```
 
 > 开源分发签名说明：v0.4.1 起应用为 ad-hoc 签名。一键安装路径（curl + install.sh）下载不带隔离属性、安装时移除 quarantine，双击打开**无任何提示**；手动下载 DMG 首次打开右键 → 打开即可（仅一次）。要彻底消除手动下载的提示，需 Apple Developer 账号做签名公证（`scripts/sign-release.sh`）。npm 包和 Homebrew tap 尚未发布，因此不再宣传对应命令。
@@ -123,7 +104,7 @@ Sources/
 }
 ```
 
-## Windows/Edge 扩展
+## 旧版 Windows/Edge 扩展（开发参考）
 
 Edge/Chrome MV3 扩展位于 `Windows/edge-extension/`，复用同一套 adapter/注入核心（`scripts/build-edge-extension.sh` 同步）。Edge 开发者模式「加载解压缩的扩展」即可安装。详见 `Windows/edge-extension/README.md`。
 
@@ -144,27 +125,26 @@ bash scripts/package-app.sh   # 生成 build/ParallelWorkbench.app（未签名�
 - **语音输入**：macOS 使用系统 `SFSpeechRecognizer`，Edge 使用 Web Speech API；是否完全在设备端处理取决于系统、语言与浏览器能力。点击 🎤 开始，实时转写进输入框，再点一次结束
 - 首次使用语音：macOS 需授权麦克风与语音识别（系统设置 → 隐私与安全性）
 
-## 本地工作台分发（Phase 0）
+## 本地工作台分发
 
 `distribution/` 是本地工作台的独立分发外壳：macOS 和 Windows **两个独立安装包/下载入口**，不需要 Apple 公证或 Windows 代码签名，也不需要浏览器扩展。安装器在本机生成「智囊.app」或带图标的快捷方式；Node 22 运行时随包分发，浏览器使用系统 Edge/Chrome/Chromium。
 
-- 构建：`VERSION=0.6.0 bash distribution/scripts/build-release.sh`
+- 构建：`bash distribution/scripts/build-release.sh "$(node -p "require('./local-service/package.json').version")"`
 - 官网：`website/`（Cloudflare Pages / 自定义域名 `braintrust.chat`）
 - 更新索引：`https://braintrust.chat/updates/local-service-update.json`
 - 说明：`distribution/README.md`、`website/README.md`
 
-Phase 0 只交付分发外壳和安装器；设计版工作台的 iframe/CDP 移植与完整 UI 是 Phase 1，当前 `local-service/public` 仍是极简控制页，不能当正式产品发布。
 
-## 版本更新
+## 版本更新与旧版兼容
 
-- **双端入口与状态**：顶部固定显示 `Update` 和当前版本；启动、回到前台及每 6 小时自动检查。已是最新版时明确提示；网络超时或服务错误显示原因并支持重试。GitHub API 受限或暂时不可用时使用 Release 的 `update.json` 备用索引。
+- **旧版原生应用和扩展**：顶部固定显示 `Update` 和当前版本；启动、回到前台及每 6 小时自动检查。已是最新版时明确提示；网络超时或服务错误显示原因并支持重试。GitHub API 受限或暂时不可用时使用 Release 的 `update.json` 备用索引。
 - **macOS**：发现新版后点击 `Update`，下载 DMG → 强制校验 SHA-256 → 安装 → 等待旧进程退出 → 重启新版（仓库可通过环境变量 `PWB_REPO` 配置）
 - **Edge 扩展**：GitHub 侧载渠道精确下载 `edge-extension.zip` 并校验 SHA-256，随后按提示运行新版 `install.bat`。从桌面「智囊」打开时，启动页核对实际运行版本；若 Edge 仍加载旧版，会重新加载本扩展并启用已安装新版。商店渠道由浏览器管理安装与重载
-- **固定安装入口**：macOS `install.sh` 与 Windows `install-windows.ps1` 都从 Latest 稳定 Release 获取版本，不再把版本号写进用户命令
+- **Windows 本地服务** 按 [Windows 指南](Windows/README.md) 下载新版 EXE 覆盖安装。
 
 ## 已知限制与后续
 
 - 文心一言 / DeepSeek 登录：用户回来后各扫码一次（角标与引导已就绪）
-- 应用数据目录损坏/重装系统 → 用 `--restore-auth` 一键恢复
+- macOS 原生版应用数据目录损坏或重装系统后 → 用 `--restore-auth` 一键恢复
 - 平台改版导致选择器失效 → 配置外置，测试器取证输出可直接用于修复
 - Edge 扩展真机加载测试：本机 Chrome 151 官方版已移除 `--load-extension` 命令行能力，需在 Edge/Chrome 开发者模式手动加载后实测

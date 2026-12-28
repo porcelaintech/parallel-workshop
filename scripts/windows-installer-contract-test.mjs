@@ -105,18 +105,10 @@ requireText(workflow.includes('Verify bounded fixed bootstrap command') &&
 for (const path of ['README.md', 'Windows/README.md', 'Windows/edge-extension/README.md',
   'Windows/edge-extension/WINDOWS.md', 'AGENT_INSTALL_PROMPT.md']) {
   const doc = read(path);
-  requireText(doc.includes("$pwbInstaller = Join-Path $env:TEMP ('ParallelWorkbench-install-' + [Guid]::NewGuid().ToString('N')") &&
-    doc.includes('& curl.exe --fail --location --silent --show-error --retry 3') &&
-    doc.includes('--connect-timeout 10 --max-time 60') &&
-    doc.includes('releases/latest/download/install-windows.ps1') &&
-    doc.includes('& powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File $pwbInstaller'),
-  `${path} 未使用可从现有 PowerShell 正确执行的固定 Latest 命令`);
-  requireText(!doc.includes('raw.githubusercontent.com/porcelaintech/parallel-workshop/main/install-windows.ps1'),
-    `${path} 仍从 main 取引导器，可能与 Latest Release 资产错配`);
-  requireText(doc.includes('Remove-Item -LiteralPath $pwbInstaller -Force -ErrorAction SilentlyContinue'),
-    `${path} 的固定入口没有清理一次性引导脚本`);
-  requireText(!doc.includes('powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$p='),
-    `${path} 仍含会被外层 PowerShell 提前展开变量的旧命令`);
+  requireText(doc.includes("https://github.com/porcelaintech/parallel-workshop/releases/latest") &&
+    doc.includes("Braintrust-Setup-<版本>.exe"), `${path} 缺少正式版 EXE 安装入口`);
+  requireText(!/install-windows\.ps1|\$pwbInstaller|v0\.4\.\d+ 是当前稳定版/i.test(doc),
+    `${path} 仍引导用户安装旧版扩展`);
 }
 
 const releaseScript = read('scripts/make-release.sh');

@@ -1,19 +1,6 @@
 # 智囊 · Braintrust — Windows 安装与使用
 
-v0.4.1 是当前稳定版。
-
-下面的固定命令自动获取 GitHub 最新稳定版。让 Agent 帮忙安装时，复制[Windows 极简 Prompt](https://github.com/porcelaintech/parallel-workshop/blob/main/AGENT_INSTALL_PROMPT.md#windows--复制以下整段)，直接使用本机 PowerShell 即可。
-
-本版（v0.4.1）彻底重构 Windows 分发与更新：
-
-- **免开发者模式**：扩展不再需要「开发人员模式 + 加载解压缩扩展」。安装后通过桌面/开始菜单「智囊」图标启动，启动器用独立 Edge 配置档 + `--load-extension` 命令行加载扩展（Edge 全平台保留该能力），因此没有启动骚扰条、没有反复授权。
-- **每次启动自动更新**：启动器先读取官方发布索引 `update.json`（SHA-256 强校验 + 扩展 ID 校验），发现新版先下载安装再打开工作台，全程无感；版本化安装目录保证运行中的旧版文件不被覆盖。
-- **更新按钮**：工作台顶部仍固定显示版本与 `Update` 状态（已是最新 / 发现新版）。发现新版时重启智囊（桌面图标）即自动完成更新；也可点击下载更新包作为手动兜底。
-- **一次性引导**：首次启动展示引导页（工具栏固定教程、登录说明、旧版清理提示），只出现一次。
-- **企业模式**：已加入 AD 域的 Windows 可用 `-Enterprise` 安装，一次性 UAC 授权写入 Edge 策略后，Edge 自动安装并持续自动更新官方签名 CRX（`updates.xml`）。
-- **权限最小化**：移除了 `debugger` 与 `activeTab`，只保留 declarativeNetRequest、storage、scripting、webNavigation。
-
-> 旧版（≤ v0.4.0，开发者模式安装）用户：请用上面的安装命令重装一次。重装后若 `edge://extensions` 里还有旧「智囊」条目（显示损坏），点移除即可（仅一次）。
+> 本页只适用于旧版扩展。当前 Windows 桌面版请按 [安装指南](https://github.com/porcelaintech/parallel-workshop/blob/main/Windows/README.md) 获取 [GitHub Releases](https://github.com/porcelaintech/parallel-workshop/releases/latest) 中的 `Braintrust-Setup-<版本>.exe`。
 
 ## 产品形态对照
 
@@ -26,15 +13,6 @@ v0.4.1 是当前稳定版。
 
 当前内置平台：ChatGPT、DeepSeek、豆包、Kimi、通义千问、文心一言。
 
-## 一键安装最新稳定版
-
-请在 PowerShell 中直接执行下面整行，不要再次包进 `powershell.exe -Command`。
-
-```powershell
-$pwbInstaller = Join-Path $env:TEMP ('ParallelWorkbench-install-' + [Guid]::NewGuid().ToString('N') + '.ps1'); try { & curl.exe --fail --location --silent --show-error --retry 3 --retry-max-time 90 --connect-timeout 10 --max-time 60 'https://github.com/porcelaintech/parallel-workshop/releases/latest/download/install-windows.ps1' --output $pwbInstaller; if ($LASTEXITCODE -ne 0) { throw "安装器下载失败（curl 退出码 $LASTEXITCODE）" }; & powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File $pwbInstaller; if ($LASTEXITCODE -ne 0) { throw "智囊安装失败（退出码 $LASTEXITCODE）" } } finally { Remove-Item -LiteralPath $pwbInstaller -Force -ErrorAction SilentlyContinue }
-```
-
-安装器会自动完成版本查询、重试下载、SHA-256 校验、解压、原子复制与快捷方式创建，不需要管理员权限，也不会等待“按任意键”而卡住 Agent。
 
 ## 安装后如何使用
 

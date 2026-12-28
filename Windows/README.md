@@ -1,34 +1,23 @@
-# 智囊 · Braintrust — Windows/Edge 版
+# 智囊 · Windows 本地服务版
 
-> **当前 Windows EXE 路线**：官网下载 EXE → 安装 → 桌面或开始菜单打开，不要求浏览器扩展或 Microsoft Store。安装包及验证状态见[分发说明](../distribution/README.md)和[2026-10-26 验证记录](../docs/windows-validation-2026-10-26.md)。以下是保留的 v0.4.1 Edge 扩展兼容通道文档。
+## 安装与更新
 
-v0.4.1 是当前稳定版。
+1. 准备 Windows x64 和 Microsoft Edge 或 Google Chrome。安装包内含 Node.js，无需开发者模式或扩展。
+2. 打开 [GitHub 最新正式版](https://github.com/porcelaintech/parallel-workshop/releases/latest)，在 Assets 中下载 `Braintrust-Setup-<版本>.exe`。文件名中的版本应与发布标签去掉开头的 v 后一致。
+3. 在 PowerShell 中运行 `Get-FileHash -Algorithm SHA256 -LiteralPath '安装包的完整路径'`，将输出与该附件的 SHA-256 核对。一致后双击 EXE 安装。
+4. 从桌面或开始菜单打开 **Braintrust**。更新时先退出智囊，再运行新版安装包，保留原来的数据目录。
 
-> 本目录是 **Windows 产品入口**。macOS 用户请使用仓库根目录下 `macOS/` 目录（或直接执行 `install.sh`）。
+> 原始 v0.6.1 EXE 缺少启动脚本的 UTF-8 BOM，部分系统上双击无响应。若正式版仍是该包，请等待修正版，或核对维护者单独提供的测试包版本和 SHA-256 后安装。无需清空浏览器配置。
 
-一条 PowerShell 命令安装最新稳定版，之后从桌面「智囊」打开。让 Agent 安装时，复制 [Windows 极简 Prompt](../AGENT_INSTALL_PROMPT.md#windows--复制以下整段)，无需先准备开发环境。
+需要 Agent 帮忙时，请复制 [Windows 安装说明](../AGENT_INSTALL_PROMPT.md#windows--复制以下整段)。
 
-智囊将 ChatGPT、DeepSeek、豆包、Kimi、通义千问和文心一言放进同一个窗口；一个输入框向选中的模型同步提问。
+## 启动排查
 
-## 从 GitHub 一键安装最新版
+默认安装位置为 `%LOCALAPPDATA%\Braintrust\service`，日志位于 `%LOCALAPPDATA%\Braintrust\logs`。启动脚本解析失败时可能没有新日志。反馈时请附版本、错误提示和安装包摘要，不要分享包含令牌的 `service.json`。
 
-在 PowerShell 中直接执行下面整行（不要再次包进 `powershell.exe -Command`）：
+## 旧版 Edge 扩展开发参考
 
-```powershell
-$pwbInstaller = Join-Path $env:TEMP ('ParallelWorkbench-install-' + [Guid]::NewGuid().ToString('N') + '.ps1'); try { & curl.exe --fail --location --silent --show-error --retry 3 --retry-max-time 90 --connect-timeout 10 --max-time 60 'https://github.com/porcelaintech/parallel-workshop/releases/latest/download/install-windows.ps1' --output $pwbInstaller; if ($LASTEXITCODE -ne 0) { throw "安装器下载失败（curl 退出码 $LASTEXITCODE）" }; & powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File $pwbInstaller; if ($LASTEXITCODE -ne 0) { throw "智囊安装失败（退出码 $LASTEXITCODE）" } } finally { Remove-Item -LiteralPath $pwbInstaller -Force -ErrorAction SilentlyContinue }
-```
-
-命令自动下载、校验和安装，并创建桌面与开始菜单快捷方式。首次在打开的 Edge 扩展管理页启用「开发人员模式」，选择「加载解压缩的扩展」，粘贴安装器给出的路径即可。
-
-## 平时怎样打开
-
-双击桌面「智囊」，或在 Windows 开始菜单搜索「智囊」。会直接打开带加载提示的启动页，准备完成后进入工作台；无需每次去浏览器右上角的拼图菜单找扩展。浏览器工具栏入口仍可使用。
-
-## 怎样更新
-
-顶部 `Update` 随时可检查更新：没有新发布时显示「已是最新版」，网络异常会显示具体原因与重试入口。发现新版后下载并校验 ZIP，按提示解压、运行其中的 `install.bat`；也可重新执行上面同一条安装命令。
-
-安装器替换本产品的旧程序文件，保留登录和使用偏好。更新后从桌面「智囊」打开，启动页核对已安装版本与 Edge 实际加载的版本；仍在运行旧版时会重新加载本扩展以启用新版。
+以下内容仅适用于旧扩展源码和侧载 ZIP。使用 EXE 的用户无需执行。
 
 ## 产品形态对照
 

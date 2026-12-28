@@ -1,22 +1,6 @@
 # 智囊 · Braintrust — Edge/Chrome 扩展（MV3）
 
-与 macOS 应用共享同一套适配器/注入核心（`Sources/WorkbenchCore/Resources/`），单一事实来源。
-
-当前内置平台：ChatGPT、DeepSeek、豆包、Kimi、通义千问、文心一言。
-
-## 安装（开发者模式）
-
-仓库用户优先执行固定的一键安装命令：
-
-请在 PowerShell 中直接执行下面整行，不要再次包进 `powershell.exe -Command`。
-
-```powershell
-$pwbInstaller = Join-Path $env:TEMP ('ParallelWorkbench-install-' + [Guid]::NewGuid().ToString('N') + '.ps1'); try { & curl.exe --fail --location --silent --show-error --retry 3 --retry-max-time 90 --connect-timeout 10 --max-time 60 'https://github.com/porcelaintech/parallel-workshop/releases/latest/download/install-windows.ps1' --output $pwbInstaller; if ($LASTEXITCODE -ne 0) { throw "安装器下载失败（curl 退出码 $LASTEXITCODE）" }; & powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File $pwbInstaller; if ($LASTEXITCODE -ne 0) { throw "智囊安装失败（退出码 $LASTEXITCODE）" } } finally { Remove-Item -LiteralPath $pwbInstaller -Force -ErrorAction SilentlyContinue }
-```
-
-已下载本 ZIP 的用户直接运行 `install.bat`。首次按界面提示加载扩展，之后双击桌面或开始菜单中的「智囊」即可打开，无需寻找拼图菜单。新启动页会显示准备进度并核对运行版本。
-
-让 Agent 安装时，复制仓库的 [Windows 极简 Prompt](https://github.com/porcelaintech/parallel-workshop/blob/main/AGENT_INSTALL_PROMPT.md#windows--复制以下整段)。
+> 本页只适用于旧版扩展。当前 Windows 桌面版请按 [安装指南](https://github.com/porcelaintech/parallel-workshop/blob/main/Windows/README.md) 获取 [GitHub Releases](https://github.com/porcelaintech/parallel-workshop/releases/latest) 中的 `Braintrust-Setup-<版本>.exe`。
 
 源码目录手动侧载：
 
