@@ -1,0 +1,11 @@
+{
+  "version": "0.6.2",
+  "publishedAt": "2026-12-28T07:15:46Z",
+  "notes": "Windows v0.6.2 修复启动脚本编码，恢复快捷方式启动和异常服务自动重启。",
+  "artifacts": {
+    "win32-x64": {
+      "url": "https://github.com/porcelaintech/parallel-workshop/releases/download/v0.6.2/Braintrust-Setup-0.6.2.exe",
+      "sha256": "9bd95fac84da2cb45fa38c7a934c70657ddf1e03b627933dba9ad27c8cd6dda4"
+    }
+  }
+}
